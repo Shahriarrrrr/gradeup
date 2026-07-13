@@ -1,0 +1,17 @@
+.dart_tool/
+.idea/
+.vscode/
+build/
+android/
+ios/
+macos/
+windows/
+linux/
+test/
+*.iml
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.metadata
+Dockerfile
+.dockerignore

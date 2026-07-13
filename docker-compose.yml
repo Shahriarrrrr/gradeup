@@ -1,0 +1,75 @@
+# Full GradeUp stack: Postgres + Django API + two front ends behind nginx.
+#
+#   docker compose up --build
+#   → Flutter app  http://localhost:8080
+#   → React app    http://localhost:3000   (same API, no Flutter toolchain needed)
+#   → api          http://localhost:8080/api/  (also exposed directly on :8000)
+#   → admin        http://localhost:8080/admin/
+#
+# Both front ends proxy /api to the backend, so the browser only ever talks to
+# one origin and CORS never enters the request path.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: gradeup
+      POSTGRES_USER: gradeup
+      POSTGRES_PASSWORD: gradeup
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gradeup"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DEBUG: "0"
+      SECRET_KEY: "change-me-in-production"
+      ALLOWED_HOSTS: "*"
+      CORS_ALLOW_ALL_ORIGINS: "1"
+      # Both front ends proxy /admin/, so both origins must pass Django's CSRF check.
+      CSRF_TRUSTED_ORIGINS: "http://localhost:8080,http://127.0.0.1:8080,http://localhost:3000,http://127.0.0.1:3000"
+      POSTGRES_DB: gradeup
+      POSTGRES_USER: gradeup
+      POSTGRES_PASSWORD: gradeup
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+    ports:
+      # Handy for curl/Postman; the web app itself goes through nginx.
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./gradeUp
+      args:
+        # Same-origin path; nginx forwards it to the backend service.
+        API_BASE_URL: /api
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+  # The React client. Same API, same accounts — for showing the app on a machine
+  # with no Flutter toolchain.
+  webapp:
+    build:
+      context: ./webapp
+      args:
+        VITE_API_BASE_URL: /api
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:

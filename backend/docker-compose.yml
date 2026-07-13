@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: gradeup
+      POSTGRES_USER: gradeup
+      POSTGRES_PASSWORD: gradeup
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gradeup"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Backend only. The full stack (db + API + Flutter web) lives in the
+  # docker-compose.yml at the repository root.
+  backend:
+    build: .
+    restart: unless-stopped
+    environment:
+      DEBUG: "0"
+      SECRET_KEY: "change-me-in-production"
+      ALLOWED_HOSTS: "*"
+      CORS_ALLOW_ALL_ORIGINS: "1"
+      POSTGRES_DB: gradeup
+      POSTGRES_USER: gradeup
+      POSTGRES_PASSWORD: gradeup
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
